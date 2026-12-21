@@ -39,3 +39,12 @@ playwright-report/
 *.db
 *.log
 .tmp*/
+
+# Seller data: never commit
+shared/seller.local.md
+data/*
+!data/.gitkeep
+inbox/*
+!inbox/.gitkeep
+stages/*/output/*
+!stages/*/output/.gitkeep
