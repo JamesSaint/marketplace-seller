@@ -1,0 +1,41 @@
+# Standard ignore for James's projects (from ~/Projects/_core/templates/gitignore)
+
+# OS and editor
+.DS_Store
+Icon?
+*.swp
+.vscode/*
+!.vscode/extensions.json
+
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets/
+credentials*.json
+*signing-key*
+
+# Dependencies and builds
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.next/
+.astro/
+dist/
+build/
+.cache/
+coverage/
+test-results/
+playwright-report/
+
+# Local data
+*.sqlite
+*.sqlite3
+*.db
+*.log
+.tmp*/
