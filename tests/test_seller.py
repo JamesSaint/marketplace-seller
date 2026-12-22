@@ -14,7 +14,7 @@ def load(name, file):
 
 seller = load("seller", "seller.py")
 draft = load("draft_local", "draft-local.py")
-EXAMPLE = ROOT / "stages/03-listing/references/example-listing.json"
+EXAMPLE = ROOT / "stages/01-prepare/references/example-listing.json"
 
 
 class Base(unittest.TestCase):
@@ -39,24 +39,39 @@ class CheckTests(Base):
         self.assertIn("postcode", self.errors(description="Collect from SW1A 1AA"))
 
     def test_sizes_are_not_private_details(self):
-        self.assertEqual(self.errors(description="Bulbs 12V 60/55W H4, 22mm valve V4073, 600x900 tiles, A1314 keyboard"), "")
+        self.assertEqual(self.errors(quantity=1, description="Bulbs 12V 60/55W H4, 22mm valve V4073, 600x900 tiles, A1314 keyboard"), "")
 
     def test_private_lowest(self):
         self.assertIn("gives away", self.errors(lowest_private=4, description="Would take £4"))
-        self.assertEqual(self.errors(lowest_private=4, description="Cost £45 new"), "")
-        self.assertIn("above the price", self.errors(lowest_private=9))
+        self.assertEqual(self.errors(quantity=1, lowest_private=4, description="Cost £45 new"), "")
+        self.assertIn("above the price", self.errors(lowest_private=99))
 
     def test_open_questions_and_cash_block(self):
         self.assertIn("open questions", self.errors(unsure=["Does it work?"]))
         self.assertIn("cash", self.errors(description="Cash please"))
 
     def test_bad_values(self):
-        for change in ({"price": "£6"}, {"price": 0}, {"price": True}, {"quantity": 0}, {"sites": ["gumtree"]},
+        for change in ({"price": "£6"}, {"price": 0}, {"price": True}, {"quantity": 0}, {"sold_prices": ["£5"]}, {"sites": ["gumtree"]},
                        {"sites": []}, {"condition": "Used"}, {"description": ""}, {"ebay_delivery": None}):
             self.assertTrue(self.errors(**change), change)
 
     def test_missing_photo(self):
         self.assertIn("photo not found", self.errors(photos=["inbox/none.jpg"]))
+
+    def test_price_per_item_must_be_clear(self):
+        self.assertIn("Price is for one", self.errors(description="Two brackets."))
+        self.assertIn("says otherwise", self.errors(description="Two brackets. Price is for two."))
+        self.assertEqual(self.errors(quantity=1, description="A bracket."), "")
+
+    def test_stock_phrases_are_flagged(self):
+        w = seller.check({**self.item, "description": "Lamp. Untested. Signs of wear. Price is for one."})[1]
+        self.assertTrue(any("stock phrase" in x for x in w))
+
+    def test_powered_items_must_say_if_they_work(self):
+        def powered(text):
+            return any("powered" in w for w in seller.check({**self.item, "description": text})[1])
+        self.assertTrue(powered("Cordless drill with one battery."))
+        self.assertFalse(powered("Cordless drill with one battery. Untested."))
 
     def test_blade_warning(self):
         w = seller.check({**self.item, "ebay_title": "Cutter Mattock"})[1]
@@ -70,6 +85,22 @@ class PackTests(Base):
         self.assertNotIn("Cash", ebay)
         self.assertIn("Cash on collection", facebook)
         self.assertNotIn("4.37", text)
+
+
+class TableTests(Base):
+    def test_one_table_holds_everything(self):
+        text = seller.table([{**self.item, "unsure": ["Is it steel?"], "agreed": False},
+                             {**self.item, "facebook_title": "Splitting maul | big", "quantity": 1, "ebay_delivery": "both"}])
+        self.assertIn("x 2 | £14 each", text)
+        self.assertIn("4 sold, £11 to £16", text)
+        self.assertIn("no sold prices", seller.table([{**self.item, "sold_prices": []}]))
+        self.assertIn("Item 1: Is it steel?", text)
+        self.assertIn("Splitting maul / big", text)
+        self.assertIn("eBay post or collect", text)
+        self.assertIn("Item 2: this may be a bladed", text)
+
+    def test_unfinished_item_still_shows(self):
+        self.assertIn("not set", seller.table([{"slug": "thing"}]))
 
 
 class PriceTests(unittest.TestCase):
@@ -110,6 +141,12 @@ class LedgerTests(Base):
         self.assertIn("Facebook Marketplace: take the listing down now", last)
         with self.assertRaises(seller.SellerError):
             self.run_cli("sold", self.item["slug"], "--site", "ebay")
+
+    def test_unagreed_listing_is_not_recorded(self):
+        path = Path(self.tmp.name) / "x.json"
+        path.write_text(json.dumps({**self.item, "agreed": False}))
+        with self.assertRaises(seller.SellerError):
+            self.run_cli("record", str(path), "--site", "ebay")
 
     def test_price_mismatch_is_refused(self):
         self.run_cli("add", "hook", "--name", "Hook", "--price", "3", "--site", "ebay")

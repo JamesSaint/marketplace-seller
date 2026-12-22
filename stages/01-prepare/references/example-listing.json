@@ -1,0 +1,20 @@
+{
+  "slug": "example-desk-lamp",
+  "sites": [
+    "ebay",
+    "facebook"
+  ],
+  "ebay_title": "Examplebrand Anglepoise Style Desk Lamp Green Metal 45cm E14 Bulb Used",
+  "facebook_title": "Examplebrand Green Metal Desk Lamp, 45 cm",
+  "price": 14,
+  "condition": "Used - Good",
+  "description": "Green metal desk lamp by Examplebrand with a folding arm. About 45 cm tall. Takes an E14 bulb.\n\nUsed. Chip in the paint on the base, as shown. Switched on and working today. Bulb not included. Price is for one. Two available.\n\nCollection only from Exampletown.",
+  "payment": "Cash on collection.",
+  "quantity": 2,
+  "ebay_delivery": "collection",
+  "photos": [],
+  "bladed": false,
+  "sold_prices": [11, 12, 13, 16],
+  "agreed": true,
+  "unsure": []
+}

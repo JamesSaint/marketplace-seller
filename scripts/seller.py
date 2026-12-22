@@ -13,6 +13,8 @@ SITES = {"ebay": "eBay", "facebook": "Facebook Marketplace"}
 CONDITIONS = ("New", "Used - Like New", "Used - Good", "Used - Fair", "For parts")
 SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 BLADES = re.compile(r"\b(axe|hatchet|maul|mattock|machete|knife|knives|sword|billhook|scythe|sickle|cleaver)s?\b", re.I)
+POWERED = re.compile(r"\b(cordless|battery|batteries|charger|electric|mains|plug|motor|drill|lamp|laptop|phone|tablet|console|printer|speaker|headphones)\b", re.I)
+TESTED = re.compile(r"\b(un)?tested\b|\bworking\b|\bworks\b|for parts|new in box|unopened|sealed", re.I)
 PRIVATE = {
     "an email address": re.compile(r"[\w.+-]+@[\w-]+\.\w+"),
     "a phone number": re.compile(r"(?<!\w)(?:\+44\s?|0)(?:\d[\s-]?){9,10}(?!\w)"),
@@ -68,6 +70,10 @@ def check(item):
     quantity = item.get("quantity", 1)
     if not isinstance(quantity, int) or isinstance(quantity, bool) or quantity < 1:
         errors.append("quantity must be a whole number, 1 or more")
+    elif quantity > 1 and not re.search(r"price is for one\b|\beach\b(?! sticks?)", description, re.I):
+        errors.append('several for sale: the description must say "Price is for one"')
+    if isinstance(quantity, int) and quantity > 1 and re.search(r"price is for (?!one\b)", description, re.I):
+        errors.append("the price is per item, but the description says otherwise")
     if "ebay" in sites and item.get("ebay_delivery") not in ("collection", "post", "both"):
         errors.append("ebay_delivery must be collection, post or both")
 
@@ -104,6 +110,16 @@ def check(item):
     unsure = item.get("unsure") or []
     if unsure:
         errors.append("open questions remain: " + "; ".join(map(str, unsure)))
+    vague = re.search(r"signs of wear|light marks|good condition|works perfectly|barely used", description, re.I)
+    if vague:
+        warnings.append(f'"{vague.group()}" is a stock phrase: name what the photo shows, or delete it')
+    if item.get("agreed") is not True:
+        warnings.append("the seller has not agreed this yet")
+    sales = item.get("sold_prices", [])
+    if not isinstance(sales, list) or any(not is_price(s) for s in sales):
+        errors.append("sold_prices must be a list of numbers, or [] if none were found")
+    if item.get("condition") != "New" and POWERED.search(public) and not TESTED.search(description):
+        warnings.append("this looks powered: say whether it works or is untested")
     photos = item.get("photos")
     if not photos:
         warnings.append("no photos listed")
@@ -115,6 +131,41 @@ def check(item):
         if item.get("ebay_delivery") != "post":
             warnings.append("this may be a bladed item: eBay refuses collection and wants postage with an age check")
     return errors, warnings
+
+
+def basis(item):
+    sales = item.get("sold_prices")
+    if not isinstance(sales, list) or not sales or any(not is_price(s) for s in sales):
+        return "My judgement, no sold prices"
+    spread = money(min(sales)) if min(sales) == max(sales) else f"{money(min(sales))} to {money(max(sales))}"
+    return f"{len(sales)} sold, {spread}"
+
+
+def table(items):
+    """One message for the seller: every item, price and open question."""
+    def cell(v):
+        return str(v).replace("|", "/").replace("\n", " ")
+    out = ["| # | Item | Price | Based on | Where | Handover |", "|---|---|---|---|---|---|"]
+    questions, notes = [], []
+    for n, item in enumerate(items, 1):
+        sites = [s for s in item.get("sites") or [] if s in SITES]
+        name = title_for(item, "facebook") or title_for(item, "ebay") or item.get("slug", "?")
+        quantity = item.get("quantity", 1)
+        price = money(item["price"]) if is_price(item.get("price")) else "not set"
+        if quantity != 1:
+            name, price = f"{name} x {quantity}", price + " each"
+        posted = "ebay" in sites and item.get("ebay_delivery") in ("post", "both")
+        handover = {"post": "eBay post", "both": "eBay post or collect"}[item["ebay_delivery"]] if posted else "Collect"
+        out.append(f"| {n} | {cell(name)} | {price} | {basis(item)} | "
+                   f"{' and '.join(SITES[s] for s in sites) or 'not set'} | {handover} |")
+        questions += [f"- Item {n}: {q}" for q in item.get("unsure") or []]
+        notes += [f"- Item {n}: {w}" for w in check(item)[1] if "bladed" in w or "powered" in w]
+    if notes:
+        out += ["", "Likely problems:"] + notes
+    if questions:
+        out += ["", "Questions:"] + questions
+    out += ["", "Happy with these prices and sites?"]
+    return "\n".join(out)
 
 
 def pack(item):
@@ -229,7 +280,7 @@ def sell(item, site, count=1, price=None):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name, text in (("check", "check listing files"), ("pack", "print paste-ready text")):
+    for name, text in (("check", "check listing files"), ("table", "one approval table for the seller"), ("pack", "print paste-ready text")):
         s = sub.add_parser(name, help=text)
         s.add_argument("files", nargs="+")
     s = sub.add_parser("price", help="guide price from real sold prices")
@@ -262,6 +313,9 @@ def main(argv=None):
     s.add_argument("--site", choices=SITES, required=True)
     a = p.parse_args(argv)
 
+    if a.cmd == "table":
+        print(table([load(f) for f in a.files]))
+        return 0
     if a.cmd in ("check", "pack"):
         failed = False
         for f in a.files:
@@ -290,6 +344,8 @@ def main(argv=None):
         errors, _ = check(listing)
         if errors:
             raise SellerError("Listing has errors. Run check first")
+        if listing.get("agreed") is not True:
+            raise SellerError("The seller has not agreed this listing. Nothing recorded")
         if a.site not in listing["sites"]:
             raise SellerError(f"{a.site} is not in this listing's sites")
         record(data, listing["slug"], title_for(listing, a.site), listing["price"], listing.get("quantity", 1), a.site, a.id, a.only)

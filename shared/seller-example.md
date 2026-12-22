@@ -8,3 +8,5 @@ Copy to `seller.local.md`, which git ignores. Leave a line blank if unknown.
 - Marketplace delivery:
 - Collection times:
 - Offers:
+- Usual sites:
+- Price preference:

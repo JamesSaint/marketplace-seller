@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reads photos of one item with a vision model in Ollama on this computer, and prints draft facts as JSON.
 
-  python3 scripts/draft-local.py inbox/cabin-hook/cabin-hook-1.jpg
+  python3 scripts/draft-local.py inbox/shed-fittings/cabin-hook-1.jpg
   python3 scripts/draft-local.py --model qwen3-vl:4b --note "from the shed" photo.jpg
 
 One clear photo at a time works best. Photos go to localhost only. The answer is a draft: compare it with the photos before using it.

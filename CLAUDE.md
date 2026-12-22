@@ -9,17 +9,15 @@ marketplace-seller/
 ├── SKILL.md           Skill entry: what it does, what each assistant can do
 ├── CLAUDE.md          Layer 0: you are here
 ├── CONTEXT.md         Layer 1: task routing
-├── inbox/             Layer 4: item photos, one folder per slug (not in git)
+├── inbox/             Layer 4: item photos, one folder per batch (not in git)
 ├── data/              Records of what is listed where (not in git)
 ├── shared/            Layer 3: references used by more than one stage
 ├── scripts/           Checks, paste packs, records, local photo reading
 ├── tests/             Run with python3 -m unittest discover -s tests
 ├── stages/
-│   ├── 01-intake/     Photos to facts
-│   ├── 02-price/      Facts to an agreed price
-│   ├── 03-listing/    Facts and price to a checked listing
-│   ├── 04-publish/    Checked listing to live listings
-│   └── 05-manage/     Price changes, cross-listing, sales
+│   ├── 01-prepare/    Photos to priced listings and one approval table
+│   ├── 02-publish/    Agreed listings to live ones
+│   └── 03-manage/     Cross-listing, prices, sales
 └── setup/questionnaire.md
 ```
 
@@ -27,7 +25,7 @@ marketplace-seller/
 
 - Folders and files: `lowercase-with-hyphens`, no spaces.
 - Stage folders: zero-padded prefix, `01-name`, `02-name`.
-- Output artifacts: `[topic-slug]-[artifact-type].md`, e.g. `cutter-mattock-facts.md`. Listings are `.json` so scripts can check them.
+- Output artifacts: `[topic-slug]-[artifact-type].md`, e.g. `garden-tools-published.md`. Listings are `.json` so scripts can check them.
 - Dated files: `YYYY-MM-DD-topic.ext`.
 - Fixed names keep their case: `CLAUDE.md`, `CONTEXT.md`, `AGENTS.md`, `README.md`, `SKILL.md`, and any name a tool or the existing repo requires.
 

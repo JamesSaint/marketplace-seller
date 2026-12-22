@@ -1,59 +1,48 @@
 ---
 name: marketplace-seller
-description: Sells second-hand items on eBay and Facebook Marketplace together. Turns photos into priced, checked listings, publishes them on both sites, changes prices, cross-lists what is only on one site, and tracks what must come down when something sells. Use for "sell this", "list these on eBay and Marketplace", "put everything on both", "check my prices", "change the price" or "this sold".
+description: Sells second-hand items on eBay and Facebook Marketplace together, from photos to live listings. Also puts items on both sites, checks and changes prices, and says what to take down when something sells. Use for "sell this", "list these", "put everything on both", "check my prices", "change it to £20" or "this sold". Use it instead of mp-list, mp-price and mp-crosspost when eBay or both sites are involved.
 ---
 
 # Marketplace seller
 
-Photos in, live listings on eBay and Facebook Marketplace out. UK selling, prices in pounds, British English.
+The seller sends photos and says yes once. You do the rest, and finish with listings live on both sites.
 
-It is written for any assistant: Claude, Codex, a local Qwen model, or a person with a keyboard. Nothing here depends on one of them. "You" means whoever is doing the work.
+Written for any assistant: Claude, Codex, a local Qwen model or a person. "You" means whoever is doing the work. UK selling, pounds, British English. Paths are relative to this file's real folder.
 
-This file sits in the project root. Paths below are relative to it. If the skill was opened through a link, work from the real folder.
+## "Sell this"
 
-## Start here
+1. **Look.** Read `shared/seller.local.md` and `shared/listing-rules.md`. Work out from the photos what each item is, its size, its flaws and what is missing.
+2. **Price.** Follow `shared/pricing-rules.md`.
+3. **Write** one file per item: `stages/01-prepare/output/[slug]-listing.json`. Copy the shape of `stages/01-prepare/references/example-listing.json`.
+4. **Ask once.** Run `python3 scripts/seller.py table FILES`. Send that table with your open questions, all in one message. This is the only planned stop. Skip it if the seller already gave prices and nothing is unclear.
+5. **Publish** as `stages/02-publish/CONTEXT.md` says. The yes covers every item in the table, on the sites shown. Do not ask again per item.
+6. **Report** one table: item, price, eBay, Marketplace. Put anything refused at the top, with the reason.
 
-1. Read `shared/safety-rules.md`. It applies to every stage.
-2. Work out what you can do, using the table below. Say so if it limits the job.
-3. Open `CONTEXT.md`, pick the stage, then read that stage's `CONTEXT.md` and only the files its Inputs table lists.
+## Other requests
+
+| Seller says | Do |
+|-------------|----|
+| "Put everything on both" | `stages/03-manage/CONTEXT.md`, "Both sites" |
+| "Check my prices" | `stages/03-manage/CONTEXT.md`, "Price check" |
+| "Change it to £20" | `stages/03-manage/CONTEXT.md`, "Price change". That is the yes: change it on both sites |
+| "This sold" | `stages/03-manage/CONTEXT.md`, "Sold" |
+
+## Do not waste the seller's time
+
+- Decide what you can. Ask only what changes the listing and cannot be seen: does it work, exact model, one lot or separate.
+- Test that you can control the browser before asking for a sign-in. Ask once, for both sites together, in the browser you will use.
+- If one route fails twice, switch route or say so. Do not keep trying in silence.
+- While working, give one short line per item: "Mattock is on Marketplace. eBay next."
+- One refused item does not hold up the others.
+- Say "live" only when you have seen it live.
+
+## What you need
 
 | You have | You can do |
 |----------|------------|
-| Text only | Write, price from figures supplied, check and pack listings. The seller supplies the facts and pastes the result |
-| Text and sight of photos | The above, plus read the facts from photos |
-| File and command access | The above, plus run `scripts/` and keep the records |
-| A browser you can control, signed in by the seller | Everything, including publishing |
+| Sight of photos, commands and a browser you control | Everything |
+| No browser | Up to `python3 scripts/seller.py pack FILES`, which gives text to paste. Say nothing is live |
+| No sight of photos | Ask the seller to describe the items in words, then carry on |
+| Text only | Write the title, price and description from what you are told |
 
-Never claim a step your tools cannot do. Without a browser, finish at the paste-ready pack and say the listings are not live.
-
-## The short version
-
-| Seller says | Stages |
-|-------------|--------|
-| "Sell this", with photos | 01 to 04 |
-| "What's it worth?" | 02 |
-| "Put everything on both sites" | 05, then 03 and 04 for each gap |
-| "Change the price", "this sold" | 05 |
-
-## How to work with the seller
-
-- Ask every open question at once, then get on with it. Do not drip-feed questions.
-- Test your browser before asking anyone to sign in. Ask for a sign-in once, in the browser you will actually use.
-- The seller's clear instruction to list, with agreed prices, is the go-ahead for those items on those sites. Do not ask again for each one.
-- Give one short line of progress per item. Say what is live, what is not, and why.
-- A listing is live only when you have seen it live. A pressed button is not proof.
-
-## Scripts
-
-Plain Python 3.9 or later, nothing to install. Run from the project root.
-
-| Command | Does |
-|---------|------|
-| `python3 scripts/seller.py check FILE.json` | Checks a listing before it is used |
-| `python3 scripts/seller.py pack FILE.json` | Prints paste-ready text for each site |
-| `python3 scripts/seller.py price 20 25 30` | Works out a guide price from real sold prices |
-| `python3 scripts/seller.py gaps` | Lists items missing from one site |
-| `python3 scripts/seller.py sold SLUG --site ebay` | Records a sale and says what to take down |
-| `python3 scripts/draft-local.py PHOTO` | Rough first draft from one photo, using a vision model in Ollama on this computer. Often wrong |
-
-`python3 scripts/seller.py --help` shows the rest.
+Never claim a step your tools cannot do. `shared/safety-rules.md` always applies: read it before touching either site.

@@ -13,7 +13,7 @@ These apply to every stage and every assistant.
 - Publishing an item, site or price the seller has not agreed.
 - Paying for anything: listing fees, promoted listings, boosts. If a fee appears, stop and say so.
 - Messaging a buyer.
-- Deleting a listing or draft for good.
+- Ending a listing or deleting a draft, unless the seller said the item has sold.
 
 ## Never
 

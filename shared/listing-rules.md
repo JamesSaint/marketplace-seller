@@ -4,6 +4,10 @@
 
 - Write only what the photos show or the seller said. Put everything else under `unsure` and ask, or leave it out.
 - A tape measure in the photo gives a measurement: write "about 18 cm".
+- Before you finish, take each sentence and name the photo or the seller's words behind it. No source: delete it. "Signs of wear" and "light marks" need a source too.
+- Unknown is a question, not a flaw. "I don't know if the battery holds charge" becomes "Battery untested" in the text and a question under `unsure`.
+- Anything with a plug, battery or motor: say whether it was tested, and ask if you do not know. Ask for the brand and model if they are missing.
+- Ask no more than three questions per item. Never ask what the seller already told you, or whether a hook, bracket or hand tool "works".
 - State every visible flaw. Buyers forgive flaws they were told about.
 - Say what is missing: "Screws not included".
 - Do not write "works perfectly", "barely used" or "genuine" unless the seller confirmed it.
@@ -50,6 +54,8 @@ One JSON file per item. `scripts/seller.py check` enforces it.
 | `ebay_delivery` | `collection`, `post` or `both` |
 | `photos` | Paths, best photo first, relative to the project root |
 | `bladed` | `true` for axes, mauls, mattocks, knives and similar |
+| `sold_prices` | Real sold prices you found, as numbers. Leave it `[]` if you found none or did not look. Never estimate them |
+| `agreed` | `true` once the seller has said yes to the price and sites |
 | `unsure` | Open questions. Must be empty before publishing |
 
-`stages/03-listing/references/example-listing.json` is a worked example.
+`stages/01-prepare/references/example-listing.json` is a worked example. Copy its fields, never its wording or price.
