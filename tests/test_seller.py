@@ -117,6 +117,7 @@ class NewSiteTests(Base):
         text = seller.table([{**self.item, "sites": ["ebay", "facebook", "gumtree", "vinted"], "vinted_parcel": "small"}])
         self.assertIn("eBay, Facebook Marketplace, Gumtree and Vinted", text)
         self.assertIn("Collect; Vinted post", text)
+        self.assertIn("Which sites?", text)
 
     def test_blades_warn_on_new_sites(self):
         w = seller.check({**self.item, "sites": ["gumtree"], "facebook_title": "Cutter Mattock"})[1]

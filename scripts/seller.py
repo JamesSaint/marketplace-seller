@@ -203,7 +203,7 @@ def table(items):
         out += ["", "Likely problems:"] + notes
     if questions:
         out += ["", "Questions:"] + questions
-    out += ["", "Happy with these prices and sites?"]
+    out += ["", "Which sites? Say \"as shown\", or name them for every item or by number.", "Happy with these prices?"]
     return "\n".join(out)
 
 

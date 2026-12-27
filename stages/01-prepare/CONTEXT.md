@@ -18,19 +18,19 @@ Do not load anything else. Do not read other `output/` folders.
 ## Process
 
 1. Look at every photo and group them by item. Save them in `../../inbox/[batch]/` if you can.
-2. Write one `output/[slug]-listing.json` per item. Put what you cannot see under `unsure`.
+2. Write one `output/[slug]-listing.json` per item. Put what you cannot see under `unsure`. Set `sites` to the seller's usual sites, leaving Vinted off anything that will not be posted.
 3. Price each item and put any real sales in `sold_prices`. Leave `agreed` as `false`.
 4. From the project root run `python3 scripts/seller.py check FILES`. Fix every error except open questions.
 5. Run the Audit, then the checkpoint.
-6. Apply the seller's answers, empty `unsure`, set `agreed` to `true`, and run `check` again.
+6. Apply the seller's answers, including the sites they chose, empty `unsure`, set `agreed` to `true`, and run `check` again.
 
 ## Checkpoints
 
 | After Step | Agent Presents | Human Decides |
 |------------|----------------|---------------|
-| 5 | The output of `python3 scripts/seller.py table FILES`, with all questions, in one message | Prices, answers, anything to drop |
+| 5 | The output of `python3 scripts/seller.py table FILES`, with all questions, in one message | Prices, which sites for each item, answers, anything to drop |
 
-Skip it if the seller already gave prices and nothing is unclear.
+Skip it if the seller already gave prices and sites and nothing is unclear.
 
 ## Audit
 

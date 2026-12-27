@@ -9,6 +9,7 @@ Copy to `seller.local.md`, which git ignores. Leave a line blank if unknown.
 - Collection times:
 - Offers:
 - Usual sites (eBay, Marketplace, Gumtree, Vinted):
+- Ask which sites (yes, or no to use the usual ones without asking):
 - Price preference:
 
 ## Accounts

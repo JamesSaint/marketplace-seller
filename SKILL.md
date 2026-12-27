@@ -7,7 +7,7 @@ description: Sells second-hand items on eBay, Facebook Marketplace, Gumtree and 
 
 The seller sends photos and says yes once. You do the rest, and finish with listings live on every site agreed.
 
-Sites: eBay, Facebook Marketplace, Gumtree and Vinted. Use the seller's usual sites from `shared/seller.local.md` unless they name others. Vinted is postage only, so leave it off anything that will not be posted.
+Sites: eBay, Facebook Marketplace, Gumtree and Vinted. Suggest the seller's usual sites from `shared/seller.local.md` unless they name others, and ask which to use if their details say so. Vinted is postage only, so leave it off anything that will not be posted.
 
 Written for any assistant: Claude, Codex, a local Qwen model or a person. "You" means whoever is doing the work. UK selling, pounds, British English. Paths are relative to this file's real folder.
 
@@ -16,7 +16,7 @@ Written for any assistant: Claude, Codex, a local Qwen model or a person. "You" 
 1. **Look.** Read `shared/seller.local.md` and `shared/listing-rules.md`. Work out from the photos what each item is, its size, its flaws and what is missing.
 2. **Price.** Follow `shared/pricing-rules.md`.
 3. **Write** one file per item: `stages/01-prepare/output/[slug]-listing.json`. Copy the shape of `stages/01-prepare/references/example-listing.json`.
-4. **Ask once.** Run `python3 scripts/seller.py table FILES`. Send that table with your open questions, all in one message. This is the only planned stop. Skip it if the seller already gave prices and nothing is unclear.
+4. **Ask once.** Run `python3 scripts/seller.py table FILES`. Send that table with your open questions, all in one message. It asks which sites as well as prices. This is the only planned stop. Skip it if the seller already gave prices and sites and nothing is unclear.
 5. **Publish** as `stages/02-publish/CONTEXT.md` says. The yes covers every item in the table, on the sites shown. Do not ask again per item.
 6. **Report** one table: item, price, then one column per site. Put anything refused at the top, with the reason.
 
