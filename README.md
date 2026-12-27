@@ -1,6 +1,6 @@
 # marketplace-seller
 
-Sell second-hand items on eBay UK and Facebook Marketplace from a set of photos. Send the photos, approve one table of prices, and an AI assistant writes the listings, puts them live on both sites and keeps a record of what is where.
+Sell second-hand items on eBay UK, Facebook Marketplace, Gumtree and Vinted from a set of photos. Send the photos, approve one table of prices, and an AI assistant writes the listings, puts them live on the sites you choose and keeps a record of what is where.
 
 It is a set of plain Markdown instructions with a few Python scripts, so it is not tied to one assistant. Claude, Codex, a local model or a person can follow it.
 
@@ -23,10 +23,10 @@ It is a set of plain Markdown instructions with a few Python scripts, so it is n
 | You say | It does |
 |---------|---------|
 | "Sell this", with photos | Identifies each item, suggests a price, asks for one yes, then publishes |
-| "Put everything on both sites" | Finds items on one site only and lists them on the other |
+| "Put everything on both sites", "put it on Gumtree too" | Finds items missing from a site they should be on and lists them there |
 | "Check my prices" | Reviews each price and suggests changes in one table |
 | "Change it to £20" | Changes the price on every site where the item is live |
-| "This sold" | Records the sale and takes the item off the other site, or lowers the quantity |
+| "This sold" | Records the sale and takes the item off the other sites, or lowers the quantity |
 
 It does not reply to buyers, arrange collections or book couriers.
 
@@ -34,7 +34,7 @@ It does not reply to buyers, arrange collections or book couriers.
 
 - An assistant that can read files in this folder.
 - Python 3.9 or later for the scripts. There is nothing else to install.
-- An eBay UK account and a Facebook profile with Marketplace.
+- An account on each site you use: eBay UK, a Facebook profile with Marketplace, Gumtree, Vinted.
 
 How far it gets depends on the assistant:
 
@@ -94,7 +94,7 @@ You get one table back, like this:
 
 Any open questions and likely problems sit under the table. Answer them, change any price you like and say yes. That yes covers every item shown, so it should not ask again for each one.
 
-You sign in to both sites yourself, in the browser the assistant is using. It finishes with a table of what is live and what was refused, with the reason.
+You sign in to each site yourself, in the browser the assistant is using. The assistant checks you are on the right account, and asks once for every site that needs a sign-in. It keeps the account name, sign-in method and two-step method for each site in the "Accounts" section of `shared/seller.local.md`, which git ignores. It never asks for, types or stores a password or code. Use "keep me signed in" and your browser's password manager, and you will rarely need to sign in. It finishes with a table of what is live and what was refused, with the reason.
 
 ## How it works
 
@@ -130,17 +130,19 @@ Run these from the project root. The assistant normally does it for you. `seller
 | `python3 scripts/seller.py table FILE...` | Prints the approval table |
 | `python3 scripts/seller.py pack FILE...` | Prints text to paste into each site |
 | `python3 scripts/seller.py price 11 12 13 16` | Gives a guide price from real sold prices |
-| `python3 scripts/seller.py record FILE --site ebay --id ID` | Records a listing seen live. Marketplace needs no ID |
+| `python3 scripts/seller.py record FILE --site ebay --id ID` | Records a listing seen live. Sites: `ebay`, `facebook`, `gumtree`, `vinted`. Only eBay needs an ID |
 | `python3 scripts/seller.py add SLUG --name NAME --price 20 --site facebook` | Records a live listing that has no listing file |
 | `python3 scripts/seller.py list` | Shows every record |
-| `python3 scripts/seller.py gaps` | Shows items on one site only |
+| `python3 scripts/seller.py plan SLUG --sites ebay,facebook,gumtree` | Sets the sites an item should be on |
+| `python3 scripts/seller.py gaps` | Shows items missing from a site they should be on |
 | `python3 scripts/seller.py reprice SLUG 18` | Records a price already changed on the sites |
 | `python3 scripts/seller.py sold SLUG --site ebay` | Records a sale and says what to take down |
 | `python3 scripts/seller.py down SLUG --site facebook` | Records that a listing has gone |
 
 Two extra options:
 
-- `--only "reason"`, on `record` or `add`, keeps an item on one site so `gaps` stops suggesting the other.
+- `--only "reason"`, on `record` or `add`, keeps an item where it is so `gaps` stops suggesting other sites.
+- `--plan ebay,gumtree`, on `add`, sets the sites it should be on. Without it, `add` assumes eBay and Marketplace.
 - `--count 2`, on `sold`, records more than one sold at once.
 
 Records are kept in `data/ledger.json`. Set `MARKETPLACE_SELLER_DATA` to use another folder.
@@ -155,23 +157,26 @@ Each item is one JSON file in `stages/01-prepare/output/`. There is a [worked ex
 
 - contains an email address, phone number, full postcode or your private lowest price
 - has an eBay title over 80 characters, or a price in a title
+- mentions cash on eBay or Vinted, or collection on Vinted
+- is on Vinted without a parcel size or a Vinted condition
 - sells several of an item without saying the price is for one
 - still has unanswered questions
 - names a photo that is not there
 
-It warns about likely bladed items, powered items that do not say whether they work, and stock phrases such as "signs of wear".
+It warns about likely bladed items (eBay, Gumtree and Vinted), powered items that do not say whether they work, and stock phrases such as "signs of wear".
 
 These checks catch common mistakes. They cannot tell whether a description is true, so read it before you say yes.
 
 ## Site rules that catch people out
 
-Seen on a private UK account in December 2026. The full notes are in `shared/ebay-guide.md` and `shared/facebook-guide.md`.
+Seen on a private UK account in December 2026. The full notes are in `shared/ebay-guide.md` and `shared/facebook-guide.md`. The Gumtree and Vinted guides were written before any real listing and say so: the assistant updates them on first use.
 
 - **Blades on eBay.** eBay refused a splitting maul and a cutter mattock as collection only, because collection has no age check. They need postage with an age check on delivery.
 - **eBay fees.** Buyers pay a Buyer Protection fee on top of the seller's price. The skill sets the total the buyer pays, so both sites match and the seller receives slightly less.
 - **Identical items.** eBay does not allow duplicate listings, so they share one listing with a quantity. Marketplace can have one listing each.
 - **eBay's suggestions.** It fills in item details by guessing from photos, and some guesses are wrong. The skill unticks anything unproven.
-- **Offers and promotion.** eBay turns offers on by default. The skill turns them off unless you want them, and never accepts paid promotion.
+- **Offers and promotion.** eBay turns offers on by default. The skill turns them off unless you want them, and never accepts paid promotion, bumps or featured ads on any site.
+- **Vinted.** Postage only, paid through the site, so its listing never mentions cash or collection. Vinted adds a buyer fee and postage on top of the price, so a Vinted buyer pays more for the same price.
 
 ## Local models
 
@@ -217,7 +222,8 @@ These are instructions, not a technical lock. The complete list is in `shared/sa
 - Claude recognises the installed skill. The Codex and Cline links are in place but untested.
 - eBay and Facebook change their pages, so the site guides will need updating.
 - Records show what was true when they were made. The live sites are the final word.
-- It covers UK selling in pounds, on eBay and Marketplace only.
+- It covers UK selling in pounds, on eBay, Marketplace, Gumtree and Vinted.
+- Gumtree and Vinted were added on 27 December 2026 and have not yet published a listing. Their guides are a starting point to check against the real pages.
 
 ## Changing the skill
 
@@ -225,7 +231,8 @@ These are instructions, not a technical lock. The complete list is in `shared/sa
 |-----------|------|
 | How listings are written | `shared/listing-rules.md` |
 | How prices are set | `shared/pricing-rules.md` |
-| Steps on a site | `shared/ebay-guide.md` or `shared/facebook-guide.md` |
+| Steps on a site | That site's guide in `shared/`, such as `shared/vinted-guide.md` |
+| Add another site | A guide in `shared/`, the site's rules in `scripts/seller.py` (`SITES` and `check`), tests, and a row in the publish stage's Inputs |
 | What must never happen | `shared/safety-rules.md` |
 | What a stage reads or does | That stage's `CONTEXT.md` |
 

@@ -1,6 +1,6 @@
 # marketplace-seller (Layer 0)
 
-Photos of second-hand items in, live and recorded listings on eBay and Facebook Marketplace out. `SKILL.md` is the entry for any assistant; `AGENTS.md` links to this file.
+Photos of second-hand items in, live and recorded listings on eBay, Facebook Marketplace, Gumtree and Vinted out. `SKILL.md` is the entry for any assistant; `AGENTS.md` links to this file.
 
 ## Folder map
 

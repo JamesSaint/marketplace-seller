@@ -4,7 +4,8 @@ These apply to every stage and every assistant.
 
 ## The seller does these
 
-- Signing in, passwords, one-time codes and "prove you're human" checks.
+- Signing in, passwords, one-time codes and "prove you're human" checks. Never ask for, type, store or repeat a password or code, even if the seller offers one. If they paste one, do not use it, and tell them to change it.
+- Account details are different: the account name, sign-in method and two-step method may be kept in the "Accounts" section of `shared/seller.local.md`, which git ignores, and nowhere else.
 - Bank, card and identity details.
 - Accepting new site terms.
 
@@ -13,6 +14,7 @@ These apply to every stage and every assistant.
 - Publishing an item, site or price the seller has not agreed.
 - Paying for anything: listing fees, promoted listings, boosts. If a fee appears, stop and say so.
 - Messaging a buyer.
+- Publishing while signed in to an account other than the one under "Accounts". Stop and ask.
 - Ending a listing or deleting a draft, unless the seller said the item has sold.
 
 ## Never

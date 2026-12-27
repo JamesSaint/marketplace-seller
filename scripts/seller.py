@@ -9,7 +9,13 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SITES = {"ebay": "eBay", "facebook": "Facebook Marketplace"}
+SITES = {"ebay": "eBay", "facebook": "Facebook Marketplace", "gumtree": "Gumtree", "vinted": "Vinted"}
+DEFAULT_PLAN = ("ebay", "facebook")  # records made before planned sites were kept
+PAYMENT_SHOWN = ("facebook", "gumtree")  # sites where buyers pay the seller in person
+SEPARATE_COPIES = ("facebook", "vinted")  # one listing per identical item
+VINTED_CONDITIONS = ("New with tags", "New without tags", "Very good", "Good", "Satisfactory")
+VINTED_FROM = {"New": "New without tags", "Used - Like New": "Very good", "Used - Good": "Good", "Used - Fair": "Satisfactory"}
+VINTED_PARCELS = ("small", "medium", "large")
 CONDITIONS = ("New", "Used - Like New", "Used - Good", "Used - Fair", "For parts")
 SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 BLADES = re.compile(r"\b(axe|hatchet|maul|mattock|machete|knife|knives|sword|billhook|scythe|sickle|cleaver)s?\b", re.I)
@@ -47,7 +53,23 @@ def load(path):
 
 
 def title_for(item, site):
-    return item.get(f"{site}_title") or item.get("title") or ""
+    """A site's own title, else the short Marketplace title for Gumtree and Vinted, else the shared one."""
+    short = item.get("facebook_title") if site in ("gumtree", "vinted") else None
+    return item.get(f"{site}_title") or short or item.get("title") or ""
+
+
+def description_for(item, site):
+    text = item.get(f"{site}_description") or item.get("description") or ""
+    return text if isinstance(text, str) else ""
+
+
+def vinted_condition(item):
+    return item.get("vinted_condition") or VINTED_FROM.get(item.get("condition"))
+
+
+def site_list(sites):
+    names = [SITES[s] for s in sites]
+    return " and ".join(names) if len(names) < 3 else ", ".join(names[:-1]) + " and " + names[-1]
 
 
 def check(item):
@@ -57,7 +79,7 @@ def check(item):
         errors.append("slug must be lowercase-with-hyphens")
     sites = item.get("sites")
     if not isinstance(sites, list) or not sites or any(s not in SITES for s in sites):
-        errors.append('sites must list "ebay", "facebook" or both')
+        errors.append("sites must list one or more of: " + ", ".join(f'"{s}"' for s in SITES))
         sites = []
     if not is_price(item.get("price")):
         errors.append("price must be a number above zero, without a pound sign")
@@ -84,12 +106,13 @@ def check(item):
             continue
         if site == "ebay" and len(title) > 80:
             errors.append(f"eBay title is {len(title)} characters; the limit is 80")
-        if site == "facebook" and len(title) > 65:
-            warnings.append(f"Marketplace title is {len(title)} characters; about 65 reads best on a phone")
+        if site != "ebay" and len(title) > 65:
+            warnings.append(f"{SITES[site]} title is {len(title)} characters; about 65 reads best on a phone")
         if re.search(r"[£$€]\s?\d", title):
             errors.append(f"{SITES[site]} title contains a price")
 
-    public = "\n".join([str(title_for(item, s)) for s in SITES] + [description, str(item.get("payment") or "")])
+    texts = [description] + [str(item.get(f"{s}_description") or "") for s in SITES]
+    public = "\n".join([str(title_for(item, s)) for s in SITES] + texts + [str(item.get("payment") or "")])
     for name, pattern in PRIVATE.items():
         if pattern.search(public):
             errors.append(f"text contains {name}")
@@ -104,8 +127,17 @@ def check(item):
                 errors.append("lowest_private is above the price")
             if lowest != item.get("price") and re.search(rf"£\s?{re.escape(money(lowest)[1:])}(?![\d.]*\d)", public):
                 errors.append("text gives away the private lowest price")
-    if "ebay" in sites and re.search(r"\bcash\b", description, re.I):
-        errors.append("description mentions cash; put it in payment, which goes on Marketplace only")
+    for site in ("ebay", "vinted"):
+        if site in sites and re.search(r"\bcash\b", description_for(item, site), re.I):
+            errors.append(f"{SITES[site]} description mentions cash; put it in payment, which goes on Marketplace and Gumtree only")
+    if "vinted" in sites:
+        if re.search(r"\bcollect(ion|ed)?\b", description_for(item, "vinted"), re.I):
+            errors.append("Vinted is postage only: add a vinted_description without collection")
+        if vinted_condition(item) not in VINTED_CONDITIONS:
+            errors.append("Vinted has no condition for this item: set vinted_condition to one of: " + ", ".join(VINTED_CONDITIONS)
+                          + ", or leave Vinted out")
+        if item.get("vinted_parcel") not in VINTED_PARCELS:
+            errors.append("vinted_parcel must be small, medium or large")
 
     unsure = item.get("unsure") or []
     if unsure:
@@ -127,9 +159,12 @@ def check(item):
         for photo in photos:
             if not (ROOT / os.path.expanduser(str(photo))).is_file():
                 errors.append(f"photo not found: {photo}")
-    if "ebay" in sites and (item.get("bladed") or BLADES.search(public)):
-        if item.get("ebay_delivery") != "post":
+    if item.get("bladed") or BLADES.search(public):
+        if "ebay" in sites and item.get("ebay_delivery") != "post":
             warnings.append("this may be a bladed item: eBay refuses collection and wants postage with an age check")
+        for site in ("gumtree", "vinted"):
+            if site in sites:
+                warnings.append(f"this may be a bladed item: check {SITES[site]}'s prohibited items before listing it there")
     return errors, warnings
 
 
@@ -149,15 +184,19 @@ def table(items):
     questions, notes = [], []
     for n, item in enumerate(items, 1):
         sites = [s for s in item.get("sites") or [] if s in SITES]
-        name = title_for(item, "facebook") or title_for(item, "ebay") or item.get("slug", "?")
+        name = next((t for t in (title_for(item, s) for s in ("facebook", "ebay", "gumtree", "vinted")) if t), item.get("slug", "?"))
         quantity = item.get("quantity", 1)
         price = money(item["price"]) if is_price(item.get("price")) else "not set"
         if quantity != 1:
             name, price = f"{name} x {quantity}", price + " each"
         posted = "ebay" in sites and item.get("ebay_delivery") in ("post", "both")
         handover = {"post": "eBay post", "both": "eBay post or collect"}[item["ebay_delivery"]] if posted else "Collect"
+        if sites == ["vinted"]:
+            handover = "Vinted post"
+        elif "vinted" in sites:
+            handover += "; Vinted post"
         out.append(f"| {n} | {cell(name)} | {price} | {basis(item)} | "
-                   f"{' and '.join(SITES[s] for s in sites) or 'not set'} | {handover} |")
+                   f"{site_list(sites) or 'not set'} | {handover} |")
         questions += [f"- Item {n}: {q}" for q in item.get("unsure") or []]
         notes += [f"- Item {n}: {w}" for w in check(item)[1] if "bladed" in w or "powered" in w]
     if notes:
@@ -172,19 +211,24 @@ def pack(item):
     out = [f"# {item['slug']}", "", "Not live until someone publishes it and sees it live.", ""]
     quantity = item.get("quantity", 1)
     delivery = {"collection": "Local collection only", "post": "Postage only", "both": "Postage and local collection"}
+    price_note = {"ebay": ' in "Buyer will pay"', "vinted": " as the item price. Vinted adds its buyer fee and postage on top"}
     for site in item["sites"]:
         rows = [("Title", title_for(item, site)),
-                ("Price", money(item["price"]) + (' in "Buyer will pay"' if site == "ebay" else "")),
-                ("Condition", item["condition"])]
-        text = item["description"].strip()
+                ("Price", money(item["price"]) + price_note.get(site, "")),
+                ("Condition", vinted_condition(item) if site == "vinted" else item["condition"])]
+        text = description_for(item, site).strip()
         if site == "ebay":
             rows += [("Quantity", str(quantity)), ("Delivery", delivery[item["ebay_delivery"]]),
                      ("Offers", "Off, unless the seller wants them")]
-        else:
-            if quantity > 1:
-                rows.append(("Copies", f"Make {quantity} listings, titled (1 of {quantity}) and so on"))
-            if item.get("payment"):
-                text += " " + item["payment"].strip()
+        if site == "vinted":
+            rows += [("Parcel size", item["vinted_parcel"].capitalize()),
+                     ("Brand, size, colour", "Fill in only what the listing states; leave the rest blank")]
+        if site == "gumtree":
+            rows.append(("Delivery", "Collection, area only. Never a street address"))
+        if site in SEPARATE_COPIES and quantity > 1:
+            rows.append(("Copies", f"Make {quantity} listings, titled (1 of {quantity}) and so on"))
+        if site in PAYMENT_SHOWN and item.get("payment"):
+            text += " " + item["payment"].strip()
         rows.append(("Paid promotion", "Off"))
         out += [f"## {SITES[site]}", ""] + [f"- **{k}:** {v}" for k, v in rows] + ["", text, ""]
     if item.get("photos"):
@@ -236,15 +280,16 @@ def find(data, slug):
     return data[slug]
 
 
-def record(data, slug, name, price, quantity, site, ref=None, only=None):
+def record(data, slug, name, price, quantity, site, ref=None, only=None, plan=None):
     if not SLUG.fullmatch(slug):
         raise SellerError("slug must be lowercase-with-hyphens")
     if not is_price(price) or quantity < 1:
         raise SellerError("price must be above zero and quantity 1 or more")
-    item = data.setdefault(slug, {"name": name, "price": price, "quantity": quantity, "sites": {}, "sales": []})
+    item = data.setdefault(slug, {"name": name, "price": price, "quantity": quantity, "sites": {}, "sales": [], "planned": []})
     if item["sites"] and item["price"] != price:
-        raise SellerError(f"{slug} is recorded at {money(item['price'])}. Use reprice first, so both sites match")
+        raise SellerError(f"{slug} is recorded at {money(item['price'])}. Use reprice first, so every site matches")
     item.update(name=name, price=price, quantity=quantity)
+    item["planned"] = [s for s in SITES if s in set(planned(item)) | set(plan or ()) | {site}]
     entry = {"status": "live", "seen": date.today().isoformat()}
     if ref:
         entry["id"] = ref
@@ -252,6 +297,11 @@ def record(data, slug, name, price, quantity, site, ref=None, only=None):
     if only:
         item["one_site_only"] = only
     return item
+
+
+def planned(item):
+    plan = item.get("planned")
+    return list(DEFAULT_PLAN) if plan is None else plan
 
 
 def live_sites(item):
@@ -272,9 +322,19 @@ def sell(item, site, count=1, price=None):
             actions.append(f"{SITES[s]}: " + ("check it shows as sold" if s == site else "take the listing down now"))
         elif s == "ebay":
             actions.append(f"eBay: check the quantity shows {item['quantity']}")
+        elif s in SEPARATE_COPIES:
+            actions.append(f"{SITES[s]}: leave {item['quantity']} listing(s) up, take the rest down")
         else:
-            actions.append(f"Facebook Marketplace: leave {item['quantity']} listing(s) up, take the rest down")
+            actions.append(f"{SITES[s]}: edit the ad to say {item['quantity']} left")
     return actions
+
+
+def site_names(text):
+    names = [s.strip() for s in text.split(",") if s.strip()]
+    bad = [s for s in names if s not in SITES]
+    if bad or not names:
+        raise argparse.ArgumentTypeError("sites are: " + ", ".join(SITES))
+    return names
 
 
 def main(argv=None):
@@ -290,6 +350,9 @@ def main(argv=None):
     s.add_argument("--site", choices=SITES, required=True)
     s.add_argument("--id")
     s.add_argument("--only", help="why this item stays on one site")
+    s = sub.add_parser("plan", help="set the sites an item should be on")
+    s.add_argument("slug")
+    s.add_argument("--sites", type=site_names, required=True, help="comma-separated, e.g. ebay,facebook,gumtree")
     s = sub.add_parser("add", help="record a live listing that has no listing file")
     s.add_argument("slug")
     s.add_argument("--name", required=True)
@@ -298,8 +361,9 @@ def main(argv=None):
     s.add_argument("--site", choices=SITES, required=True)
     s.add_argument("--id")
     s.add_argument("--only", help="why this item stays on one site")
+    s.add_argument("--plan", type=site_names, help="sites it should be on, comma-separated (default ebay,facebook)")
     sub.add_parser("list", help="show the records")
-    sub.add_parser("gaps", help="items on one site only")
+    sub.add_parser("gaps", help="items missing from a site they should be on")
     s = sub.add_parser("reprice", help="record a price already changed on every site")
     s.add_argument("slug")
     s.add_argument("price", type=float)
@@ -348,11 +412,12 @@ def main(argv=None):
             raise SellerError("The seller has not agreed this listing. Nothing recorded")
         if a.site not in listing["sites"]:
             raise SellerError(f"{a.site} is not in this listing's sites")
-        record(data, listing["slug"], title_for(listing, a.site), listing["price"], listing.get("quantity", 1), a.site, a.id, a.only)
+        record(data, listing["slug"], title_for(listing, a.site), listing["price"], listing.get("quantity", 1), a.site, a.id, a.only,
+               listing["sites"])
         write_ledger(data)
         print(f"Recorded {listing['slug']} on {SITES[a.site]}")
     elif a.cmd == "add":
-        record(data, a.slug, a.name, a.price, a.quantity, a.site, a.id, a.only)
+        record(data, a.slug, a.name, a.price, a.quantity, a.site, a.id, a.only, a.plan or DEFAULT_PLAN)
         write_ledger(data)
         print(f"Recorded {a.slug} on {SITES[a.site]}")
     elif a.cmd == "list":
@@ -360,14 +425,20 @@ def main(argv=None):
             where = ", ".join(f"{s}: {e['status']}" + (f" ({e['id']})" if e.get("id") else "") for s, e in i["sites"].items())
             print(f"{slug} | {money(i['price'])} | left: {i['quantity']} | {where}")
         print(f"{len(data)} item(s). Records only: check the sites for what is live now.")
+    elif a.cmd == "plan":
+        item = find(data, a.slug)
+        item["planned"] = [s for s in SITES if s in a.sites]
+        item.pop("one_site_only", None)
+        write_ledger(data)
+        print(f"{a.slug} should be on: {site_list(item['planned'])}")
     elif a.cmd == "gaps":
         found = 0
         for slug, i in sorted(data.items()):
             live = live_sites(i)
-            if len(live) == 1:
-                missing = next(s for s in SITES if s not in live)
-                note = f" (kept on one site: {i['one_site_only']})" if i.get("one_site_only") else ""
-                print(f"{slug}: not on {SITES[missing]}{note}")
+            missing = [s for s in planned(i) if s not in live]
+            if live and missing and i["quantity"] > 0:
+                note = f" (kept where it is: {i['one_site_only']})" if i.get("one_site_only") else ""
+                print(f"{slug}: not on {site_list(missing)}{note}")
                 found += not note
         print(f"{found} to cross-list")
     elif a.cmd == "reprice":

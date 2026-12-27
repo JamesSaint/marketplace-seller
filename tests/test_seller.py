@@ -51,7 +51,7 @@ class CheckTests(Base):
         self.assertIn("cash", self.errors(description="Cash please"))
 
     def test_bad_values(self):
-        for change in ({"price": "£6"}, {"price": 0}, {"price": True}, {"quantity": 0}, {"sold_prices": ["£5"]}, {"sites": ["gumtree"]},
+        for change in ({"price": "£6"}, {"price": 0}, {"price": True}, {"quantity": 0}, {"sold_prices": ["£5"]}, {"sites": ["etsy"]},
                        {"sites": []}, {"condition": "Used"}, {"description": ""}, {"ebay_delivery": None}):
             self.assertTrue(self.errors(**change), change)
 
@@ -76,6 +76,51 @@ class CheckTests(Base):
     def test_blade_warning(self):
         w = seller.check({**self.item, "ebay_title": "Cutter Mattock"})[1]
         self.assertTrue(any("bladed" in x for x in w))
+
+
+class NewSiteTests(Base):
+    def vinted(self, **changes):
+        return {**self.item, "sites": ["vinted"], "quantity": 1, "vinted_parcel": "small",
+                "description": "Green metal desk lamp. About 45 cm tall. Switched on and working today. Posted from Exampletown.", **changes}
+
+    def test_gumtree_falls_back_to_short_title(self):
+        self.assertEqual(seller.title_for(self.item, "gumtree"), self.item["facebook_title"])
+        self.assertEqual(self.errors(sites=["ebay", "facebook", "gumtree"]), "")
+
+    def test_vinted_is_postage_only(self):
+        self.assertEqual(" | ".join(seller.check(self.vinted())[0]), "")
+        self.assertIn("postage only", " | ".join(seller.check(self.vinted(description="Collection only from Exampletown."))[0]))
+        self.assertIn("mentions cash", " | ".join(seller.check(self.vinted(description="Cash please. Posted."))[0]))
+        self.assertIn("vinted_parcel", " | ".join(seller.check(self.vinted(vinted_parcel="huge"))[0]))
+
+    def test_vinted_description_override(self):
+        both = {**self.item, "sites": ["facebook", "vinted"], "vinted_parcel": "medium",
+                "vinted_description": "Green metal desk lamp. Working. Price is for one. Posted."}
+        self.assertEqual(" | ".join(seller.check(both)[0]), "")
+
+    def test_vinted_conditions(self):
+        self.assertEqual(seller.vinted_condition(self.item), "Good")
+        self.assertIn("no condition", " | ".join(seller.check(self.vinted(condition="For parts"))[0]))
+        self.assertEqual(" | ".join(seller.check(self.vinted(condition="For parts", vinted_condition="Satisfactory"))[0]), "")
+
+    def test_pack_per_site(self):
+        text = seller.pack({**self.item, "sites": ["ebay", "facebook", "gumtree", "vinted"], "vinted_parcel": "small",
+                            "vinted_description": "Lamp. Working. Price is for one. Posted."})
+        gumtree, vinted = text.split("## Gumtree")[1].split("## Vinted")
+        self.assertIn("Cash on collection", gumtree)
+        self.assertNotIn("Cash", vinted)
+        self.assertIn("Parcel size:** Small", vinted)
+        self.assertIn("Condition:** Good", vinted)
+        self.assertIn("Make 2 listings", vinted)
+
+    def test_table_names_every_site(self):
+        text = seller.table([{**self.item, "sites": ["ebay", "facebook", "gumtree", "vinted"], "vinted_parcel": "small"}])
+        self.assertIn("eBay, Facebook Marketplace, Gumtree and Vinted", text)
+        self.assertIn("Collect; Vinted post", text)
+
+    def test_blades_warn_on_new_sites(self):
+        w = seller.check({**self.item, "sites": ["gumtree"], "facebook_title": "Cutter Mattock"})[1]
+        self.assertTrue(any("Gumtree's prohibited" in x for x in w))
 
 
 class PackTests(Base):
@@ -154,6 +199,24 @@ class LedgerTests(Base):
             self.run_cli("add", "hook", "--name", "Hook", "--price", "4", "--site", "facebook")
         self.run_cli("reprice", "hook", "4")
         self.run_cli("add", "hook", "--name", "Hook", "--price", "4", "--site", "facebook")
+
+    def test_gaps_follow_planned_sites(self):
+        path = Path(self.tmp.name) / "x.json"
+        path.write_text(json.dumps({**self.item, "sites": ["facebook", "gumtree"]}))
+        self.run_cli("record", str(path), "--site", "facebook")
+        self.assertIn("not on Gumtree\n1 to cross-list", self.run_cli("gaps"))
+        self.run_cli("plan", self.item["slug"], "--sites", "facebook,gumtree,vinted")
+        self.assertIn("not on Gumtree and Vinted", self.run_cli("gaps"))
+        self.run_cli("record", str(path), "--site", "gumtree")
+        self.run_cli("plan", self.item["slug"], "--sites", "facebook,gumtree")
+        self.assertIn("0 to cross-list", self.run_cli("gaps"))
+        sale = self.run_cli("sold", self.item["slug"], "--site", "facebook")
+        self.assertIn("Gumtree: edit the ad to say 1 left", sale)
+
+    def test_old_records_keep_ebay_and_marketplace(self):
+        Path(self.tmp.name, "ledger.json").write_text(json.dumps(
+            {"hook": {"name": "Hook", "price": 3, "quantity": 1, "sales": [], "sites": {"ebay": {"status": "live"}}}}))
+        self.assertIn("hook: not on Facebook Marketplace", self.run_cli("gaps"))
 
     def test_kept_on_one_site_is_not_a_gap(self):
         self.run_cli("add", "maul", "--name", "Maul", "--price", "25", "--site", "facebook", "--only", "seller's choice")

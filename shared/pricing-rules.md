@@ -22,6 +22,6 @@
 
 - Heavy or collection-only items reach fewer buyers. Price near the middle sale.
 - Under about £10, a quick sale is worth more than an extra pound.
-- Use the same buyer price on both sites.
+- Use the same buyer price on every site. On eBay that is "Buyer will pay". On Vinted it is the item price: Vinted adds its buyer fee and postage on top, so say so rather than cutting the price.
 
 The seller decides. Give one recommended price per item, not a menu. Spend effort in proportion: a £3 hook needs a quick look, a £300 bike needs real comparisons.
