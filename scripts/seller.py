@@ -288,7 +288,8 @@ def record(data, slug, name, price, quantity, site, ref=None, only=None, plan=No
     item = data.setdefault(slug, {"name": name, "price": price, "quantity": quantity, "sites": {}, "sales": [], "planned": []})
     if item["sites"] and item["price"] != price:
         raise SellerError(f"{slug} is recorded at {money(item['price'])}. Use reprice first, so every site matches")
-    item.update(name=name, price=price, quantity=quantity)
+    # Quantity is set when an item is first recorded; after that only sales change it.
+    item.update(name=name, price=price)
     item["planned"] = [s for s in SITES if s in set(planned(item)) | set(plan or ()) | {site}]
     entry = {"status": "live", "seen": date.today().isoformat()}
     if ref:

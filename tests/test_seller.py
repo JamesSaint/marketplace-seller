@@ -188,6 +188,12 @@ class LedgerTests(Base):
         with self.assertRaises(seller.SellerError):
             self.run_cli("sold", self.item["slug"], "--site", "ebay")
 
+    def test_recording_another_site_keeps_what_is_left(self):
+        self.run_cli("record", str(EXAMPLE), "--site", "ebay", "--id", "1")
+        self.run_cli("sold", self.item["slug"], "--site", "ebay")
+        self.run_cli("record", str(EXAMPLE), "--site", "facebook")
+        self.assertIn("left: 1", self.run_cli("list"))
+
     def test_unagreed_listing_is_not_recorded(self):
         path = Path(self.tmp.name) / "x.json"
         path.write_text(json.dumps({**self.item, "agreed": False}))
